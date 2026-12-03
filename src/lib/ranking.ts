@@ -66,7 +66,8 @@ export function computeRanking(
 export function buildWhatsAppListText(
   championship: Championship,
   registrations: Registration[],
-  players: Player[]
+  players: Player[],
+  appUrl?: string
 ): string {
   const playerMap = new Map(players.map((p) => [p.id, p.name]));
   const sorted = [...registrations].sort((a, b) => a.slot_position - b.slot_position);
@@ -100,6 +101,18 @@ export function buildWhatsAppListText(
       lines.push(`${idx + 1}. ${name}`);
     });
   }
+
+  const targetUrl =
+    appUrl ||
+    (typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : 'https://mk8championship.vercel.app');
+
+  lines.push(
+    '',
+    '📲 Se cadastre pelo link ou pelo app caso você tenha baixado:',
+    targetUrl
+  );
 
   return lines.join('\n');
 }

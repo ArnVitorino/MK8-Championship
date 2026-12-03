@@ -308,7 +308,19 @@ begin
 end;
 $$;
 
--- 8. Habilita Realtime nas tabelas principais (idempotente se executado novamente)
+-- 8. Permissões de acesso para as roles anon e authenticated (a segurança por linha fica nas políticas RLS acima)
+grant usage on schema public to anon, authenticated;
+grant select on public.admins to authenticated;
+grant select, insert on public.players to anon;
+grant select, insert, update, delete on public.players to authenticated;
+grant select on public.championships to anon;
+grant select, insert, update, delete on public.championships to authenticated;
+grant select, insert on public.registrations to anon;
+grant select, insert, update, delete on public.registrations to authenticated;
+grant execute on function public.is_admin() to anon, authenticated;
+grant execute on function public.merge_players(uuid, uuid) to authenticated;
+
+-- 9. Habilita Realtime nas tabelas principais (idempotente se executado novamente)
 do $$
 begin
   alter publication supabase_realtime add table public.championships;
