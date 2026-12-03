@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --studio-bg: #090d16;
+    --studio-panel: #0e1525;
+    --studio-card: #151e32;
+    --studio-border: #293552;
+    --ink: #f8fafc;
+    --ink-muted: #94a3b8;
+    --switch-red: #ff3b30;
+    --antigrav-cyan: #00d2ff;
+    --trophy-gold: #facc15;
+    --trophy-silver: #cbd5e1;
+    --trophy-bronze: #fb923c;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: #090d16;
+    background-image:
+      linear-gradient(180deg, rgba(9, 13, 22, 0.65) 0%, rgba(9, 13, 22, 0.78) 100%),
+      url('/images/mk_track_bg.jpg');
+    background-size: cover, cover;
+    background-position: center, center;
+    background-attachment: fixed;
+    min-height: 100vh;
+    color: #f8fafc;
+  }
+}
+
+.font-arcade {
+  font-family: 'Chakra Petch', sans-serif;
+  font-weight: 700;
+}
+
+.font-hud {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+.font-mono-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.mk-card {
+  background-color: rgba(14, 21, 37, 0.85);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid #293552;
+  box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.72);
+}
+
+.mk-btn-arcade {
+  transition: transform 0.12s ease, opacity 0.12s ease, border-color 0.12s ease;
+}
+.mk-btn-arcade:hover:not(:disabled) {
+  transform: translateY(-1px);
+  opacity: 0.95;
+}
+.mk-btn-arcade:active:not(:disabled) {
+  transform: translateY(1px);
+}
