@@ -343,7 +343,7 @@ export function DailyListView({
                             setFeedback(null);
                           }}
                           placeholder="Ex: Arnaldo, Lucas Turbo..."
-                          className="w-full rounded-lg border border-[#293552] bg-[#090D16] px-3.5 py-2.5 text-sm font-semibold text-[#F8FAFC] placeholder:text-[#94A3B8]/60 outline-none focus:border-[#00D2FF]"
+                          className="w-full rounded-lg border border-[#293552] bg-[#090D16] px-3.5 py-2.5 text-base font-semibold text-[#F8FAFC] placeholder:text-[#94A3B8]/60 outline-none focus:border-[#00D2FF] sm:text-sm"
                         />
 
                         {showSuggestions && suggestions.length > 0 && (
@@ -508,10 +508,10 @@ export function DailyListView({
                           </div>
 
                           {reg && (
-                            <div className="flex items-center gap-2">
+                            <div className="flex shrink-0 items-center gap-2">
                               {reg.score !== null && (
-                                <span className="font-mono-num rounded bg-[#00D2FF]/15 px-2 py-0.5 text-xs font-bold text-[#00D2FF]">
-                                  {reg.score} pts
+                                <span className="font-mono-num whitespace-nowrap rounded bg-[#00D2FF]/15 px-2 py-0.5 text-xs font-bold text-[#00D2FF]">
+                                  {reg.score.toLocaleString('pt-BR')} pts
                                 </span>
                               )}
                               {adminUser && (
@@ -555,10 +555,10 @@ export function DailyListView({
                                 </span>
                               </div>
 
-                              <div className="flex items-center gap-2">
+                              <div className="flex shrink-0 items-center gap-2">
                                 {reg.score !== null && (
-                                  <span className="font-mono-num rounded bg-[#00D2FF]/15 px-2 py-0.5 text-xs font-bold text-[#00D2FF]">
-                                    {reg.score} pts
+                                  <span className="font-mono-num whitespace-nowrap rounded bg-[#00D2FF]/15 px-2 py-0.5 text-xs font-bold text-[#00D2FF]">
+                                    {reg.score.toLocaleString('pt-BR')} pts
                                   </span>
                                 )}
                                 {adminUser && (

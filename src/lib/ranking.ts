@@ -1,17 +1,40 @@
-import type { Championship, Player, RankingEntry, Registration } from '../types';
-import { formatDateBR, formatTimeShort } from './dateUtils';
+import type { Championship, Player, RankingEntry, RankingSlotFilter, Registration } from '../types';
+import { formatDateBR, formatHourTitle, formatTimeShort } from './dateUtils';
+
+export const RANKING_SLOT_OPTIONS: Array<{
+  id: RankingSlotFilter;
+  label: string;
+  shortLabel: string;
+}> = [
+  { id: 'all', label: 'Geral (Todos)', shortLabel: 'Geral' },
+  { id: '20:00', label: '20h às 21h', shortLabel: '20h–21h' },
+  { id: '21:00', label: '21h às 22h', shortLabel: '21h–22h' },
+  { id: '23:00', label: '23h às 00h', shortLabel: '23h–00h' },
+];
+
+export function filterChampionshipsByPeriodAndSlot(
+  championships: Championship[],
+  startKey: string,
+  endKey: string,
+  slotFilter: RankingSlotFilter = 'all'
+): Championship[] {
+  return championships.filter((c) => {
+    if (c.race_date < startKey || c.race_date > endKey) return false;
+    if (slotFilter !== 'all' && formatTimeShort(c.start_time) !== slotFilter) return false;
+    return true;
+  });
+}
 
 export function computeRanking(
   championships: Championship[],
   registrations: Registration[],
   players: Player[],
   startKey: string,
-  endKey: string
+  endKey: string,
+  slotFilter: RankingSlotFilter = 'all'
 ): RankingEntry[] {
   const validChampionshipIds = new Set(
-    championships
-      .filter((c) => c.race_date >= startKey && c.race_date <= endKey)
-      .map((c) => c.id)
+    filterChampionshipsByPeriodAndSlot(championships, startKey, endKey, slotFilter).map((c) => c.id)
   );
 
   const playerMap = new Map(players.map((p) => [p.id, p]));
@@ -63,56 +86,94 @@ export function computeRanking(
   }));
 }
 
+function toKeycapNumber(num: number): string {
+  return String(num)
+    .padStart(2, '0')
+    .split('')
+    .map((digit) => `${digit}\uFE0F\u20E3`)
+    .join('');
+}
+
+const FLAG_DIVIDER = '🏁🏁🏁🏁🏁🏁🏁🏁🏁🏁🏁🏁🏁';
+
 export function buildWhatsAppListText(
   championship: Championship,
   registrations: Registration[],
-  players: Player[],
-  appUrl?: string
+  players: Player[]
 ): string {
   const playerMap = new Map(players.map((p) => [p.id, p.name]));
   const sorted = [...registrations].sort((a, b) => a.slot_position - b.slot_position);
   const mainGrid = sorted.filter((r) => !r.is_waitlist);
   const waitlist = sorted.filter((r) => r.is_waitlist);
 
+  const hourTitle = formatHourTitle(championship.start_time, championship.end_time);
+  const filledCount = String(mainGrid.length).padStart(2, '0');
+  const maxCount = String(championship.max_players).padStart(2, '0');
+
   const lines: string[] = [
-    `🏁 *${championship.title}*`,
+    `🏁Nintendo Switch Online ${hourTitle}🏁`,
+    FLAG_DIVIDER,
     `📅 ${formatDateBR(championship.race_date)}`,
     `⏰ ${formatTimeShort(championship.start_time)} às ${formatTimeShort(championship.end_time)}`,
-    `🎮 Vagas: ${mainGrid.length}/${championship.max_players}`,
-    '',
-    '*GRID PRINCIPAL:*',
+    `🎮 Vagas: ${filledCount}/${maxCount}`,
+    FLAG_DIVIDER,
   ];
 
   for (let slot = 1; slot <= championship.max_players; slot++) {
     const reg = mainGrid.find((r) => r.slot_position === slot);
+    const numEmoji = toKeycapNumber(slot);
     if (reg) {
       const name = playerMap.get(reg.player_id) ?? reg.player_name_snapshot;
-      const pts = reg.score !== null ? ` — *${reg.score} pts*` : '';
-      lines.push(`${slot}. 🔒 ${name}${pts}`);
+      lines.push(`${numEmoji} 🔒 ${name}`);
     } else {
-      lines.push(`${slot}. _[Vaga Livre]_`);
+      lines.push(`${numEmoji} 🔓 [Vaga Livre]`);
     }
   }
 
   if (waitlist.length > 0) {
-    lines.push('', '*⏳ LISTA DE ESPERA:*');
+    lines.push('', '⏳ *Lista de Espera:*');
     waitlist.forEach((reg, idx) => {
       const name = playerMap.get(reg.player_id) ?? reg.player_name_snapshot;
       lines.push(`${idx + 1}. ${name}`);
     });
   }
 
-  const targetUrl =
-    appUrl ||
-    (typeof window !== 'undefined' && window.location.origin
-      ? window.location.origin
-      : 'https://mk8championship.vercel.app');
+  return lines.join('\n');
+}
 
-  lines.push(
-    '',
-    '📲 Se cadastre pelo link ou pelo app caso você tenha baixado:',
-    targetUrl
-  );
+export function buildWhatsAppRankingText(
+  mode: 'weekly' | 'monthly',
+  slotFilter: RankingSlotFilter,
+  periodLabel: string,
+  ranking: RankingEntry[]
+): string {
+  const modeTitle = mode === 'weekly' ? 'Ranking Semanal' : 'Ranking Mensal';
+  const slotLabel =
+    RANKING_SLOT_OPTIONS.find((opt) => opt.id === slotFilter)?.label ?? 'Geral (Todos)';
+
+  const lines: string[] = [
+    `🏆 *${modeTitle} — ${slotLabel}*`,
+    `📅 ${periodLabel}`,
+    FLAG_DIVIDER,
+  ];
+
+  if (ranking.length === 0) {
+    lines.push('Nenhuma pontuação lançada neste período.');
+    return lines.join('\n');
+  }
+
+  for (const entry of ranking) {
+    const medal =
+      entry.position === 1
+        ? '🥇 '
+        : entry.position === 2
+          ? '🥈 '
+          : entry.position === 3
+            ? '🥉 '
+            : '';
+    const ptsFormatted = entry.totalPoints.toLocaleString('pt-BR');
+    lines.push(`${medal}${entry.position}º *${entry.playerName}* — ${ptsFormatted} pts`);
+  }
 
   return lines.join('\n');
 }

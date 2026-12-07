@@ -1,5 +1,7 @@
 export type ChampionshipStatus = 'open' | 'locked' | 'finished';
 
+export type RankingSlotFilter = 'all' | '20:00' | '21:00' | '23:00';
+
 export interface Player {
   id: string;
   name: string;

@@ -108,7 +108,7 @@ create table if not exists public.registrations (
   player_name_snapshot text not null,
   slot_position integer not null default 1,
   is_waitlist boolean not null default false,
-  score integer check (score is null or score >= 0),
+  score bigint check (score is null or score >= 0),
   locked boolean not null default true,
   created_at timestamptz not null default now(),
   unique (championship_id, player_id)

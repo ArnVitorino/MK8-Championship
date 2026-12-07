@@ -47,6 +47,7 @@ interface AdminPanelProps {
     >
   ) => Promise<void>;
   onDeleteChampionship: (id: string) => Promise<void>;
+  onDeleteChampionships: (ids: string[]) => Promise<void>;
   onSaveScores: (
     championshipId: string,
     scores: Record<string, number | null>,
@@ -74,6 +75,7 @@ export function AdminPanel({
   onGenerateSchedule,
   onUpdateChampionship,
   onDeleteChampionship,
+  onDeleteChampionships,
   onSaveScores,
   onAdminAddPlayer,
   onAdminReplaceRegistration,
@@ -105,6 +107,9 @@ export function AdminPanel({
   const [newNotes, setNewNotes] = useState('150cc • Sala oficial');
   const [editingChampId, setEditingChampId] = useState<string | null>(null);
   const [champDraft, setChampDraft] = useState<Partial<Championship>>({});
+  const [selectedChampIds, setSelectedChampIds] = useState<string[]>([]);
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [deletingBulk, setDeletingBulk] = useState(false);
 
   const [renamingPlayerId, setRenamingPlayerId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -251,7 +256,7 @@ export function AdminPanel({
           parsed[reg.id] = null;
         } else {
           const n = Number(raw);
-          if (Number.isNaN(n) || n < 0 || !Number.isInteger(n)) {
+          if (Number.isNaN(n) || n < 0 || !Number.isSafeInteger(n)) {
             throw new Error(`Pontuação inválida para ${reg.player_name_snapshot}. Use números inteiros >= 0.`);
           }
           parsed[reg.id] = n;
@@ -508,7 +513,7 @@ export function AdminPanel({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <label className="text-xs font-semibold text-[#94A3B8]">Pts:</label>
                       <input
                         type="number"
@@ -518,8 +523,8 @@ export function AdminPanel({
                         onChange={(e) =>
                           setScoreDrafts((prev) => ({ ...prev, [reg.id]: e.target.value }))
                         }
-                        placeholder="—"
-                        className="font-mono-num w-20 rounded-lg border border-[#293552] bg-[#090D16] px-2.5 py-1.5 text-center text-sm font-bold text-[#00D2FF] outline-none focus:border-[#00D2FF]"
+                        placeholder="0"
+                        className="font-mono-num w-32 rounded-lg border border-[#293552] bg-[#090D16] px-2.5 py-1.5 text-center text-base font-bold text-[#00D2FF] outline-none focus:border-[#00D2FF] sm:w-40 sm:text-sm"
                       />
                       <button
                         type="button"
@@ -592,7 +597,7 @@ export function AdminPanel({
               onClick={async () => {
                 try {
                   await onGenerateSchedule();
-                  showToast('success', 'Agenda Seg–Sex (20h e 23h) gerada para as próximas 4 semanas!');
+                  showToast('success', 'Agenda diária (20h, 21h e 23h) gerada para as próximas 4 semanas!');
                 } catch (err) {
                   showToast('error', err instanceof Error ? err.message : 'Erro ao gerar agenda.');
                 }
@@ -600,7 +605,7 @@ export function AdminPanel({
               className="mk-btn-arcade mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-[#00D2FF] px-4 py-2.5 text-xs font-bold text-[#090D16]"
             >
               <CalendarPlus className="h-4 w-4" />
-              Gerar Seg–Sex (20h &amp; 23h) • 4 Semanas
+              Gerar Diárias (20h, 21h &amp; 23h) • 4 Semanas
             </button>
 
             <form
@@ -658,6 +663,36 @@ export function AdminPanel({
                 </div>
               </div>
 
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[#94A3B8]">
+                  Atalho de Horário
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { label: '20h–21h', start: '20:00', end: '21:00', title: 'Nintendo Switch Online 20h às 21h' },
+                    { label: '21h–22h', start: '21:00', end: '22:00', title: 'Nintendo Switch Online 21h às 22h' },
+                    { label: '23h–00h', start: '23:00', end: '00:00', title: 'Nintendo Switch Online 23h às 00h' },
+                  ].map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setNewStart(preset.start);
+                        setNewEnd(preset.end);
+                        setNewTitle(preset.title);
+                      }}
+                      className={`rounded-lg border px-2 py-1.5 font-mono-num text-xs font-bold transition ${
+                        newStart === preset.start
+                          ? 'border-[#00D2FF] bg-[#00D2FF]/15 text-[#00D2FF]'
+                          : 'border-[#293552] bg-[#090D16] text-[#94A3B8] hover:text-[#F8FAFC]'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-[#94A3B8]">Início</label>
@@ -701,17 +736,97 @@ export function AdminPanel({
           </section>
 
           <section className="mk-card rounded-xl p-5 lg:col-span-7">
-            <h3 className="mb-3 font-arcade text-lg text-[#F8FAFC]">
-              Editar Data, Hora ou Excluir Sessões ({sortedChamps.length})
-            </h3>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-arcade text-lg text-[#F8FAFC]">
+                Editar Data, Hora ou Excluir Sessões ({sortedChamps.length})
+              </h3>
+
+              {sortedChamps.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (selectedChampIds.length === sortedChamps.length) {
+                        setSelectedChampIds([]);
+                        setConfirmBulkDelete(false);
+                      } else {
+                        setSelectedChampIds(sortedChamps.map((c) => c.id));
+                      }
+                    }}
+                    className="rounded-md border border-[#293552] bg-[#090D16] px-2.5 py-1 text-xs font-semibold text-[#F8FAFC] hover:border-[#00D2FF]"
+                  >
+                    {selectedChampIds.length === sortedChamps.length
+                      ? 'Desmarcar todas'
+                      : 'Selecionar todas'}
+                  </button>
+
+                  {selectedChampIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmBulkDelete(true)}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#FF3B30] px-3 py-1 text-xs font-bold text-white"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      Excluir ({selectedChampIds.length})
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {confirmBulkDelete && selectedChampIds.length > 0 && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#FF3B30]/50 bg-[#FF3B30]/15 p-3 text-xs">
+                <span className="font-semibold text-[#F8FAFC]">
+                  Excluir {selectedChampIds.length} corrida(s) selecionada(s) e todas as suas inscrições/pontos?
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={deletingBulk}
+                    onClick={async () => {
+                      setDeletingBulk(true);
+                      try {
+                        const count = selectedChampIds.length;
+                        await onDeleteChampionships(selectedChampIds);
+                        setSelectedChampIds([]);
+                        setConfirmBulkDelete(false);
+                        showToast('success', `${count} corrida(s) excluída(s) com sucesso.`);
+                      } catch (err) {
+                        showToast(
+                          'error',
+                          err instanceof Error ? err.message : 'Erro ao excluir corridas.'
+                        );
+                      } finally {
+                        setDeletingBulk(false);
+                      }
+                    }}
+                    className="rounded-md bg-[#FF3B30] px-3 py-1.5 font-bold text-white disabled:opacity-50"
+                  >
+                    {deletingBulk ? 'Excluindo...' : 'Confirmar exclusão'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmBulkDelete(false)}
+                    className="rounded-md border border-[#293552] bg-[#090D16] px-3 py-1.5 font-semibold text-[#94A3B8]"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="max-h-[540px] space-y-2.5 overflow-y-auto pr-1">
               {sortedChamps.map((c) => {
                 const isEditing = editingChampId === c.id;
+                const isChecked = selectedChampIds.includes(c.id);
                 return (
                   <div
                     key={c.id}
-                    className="rounded-lg border border-[#293552] bg-[#151E32]/85 p-3"
+                    className={`rounded-lg border p-3 transition ${
+                      isChecked
+                        ? 'border-[#FF3B30]/60 bg-[#FF3B30]/10'
+                        : 'border-[#293552] bg-[#151E32]/85'
+                    }`}
                   >
                     {isEditing ? (
                       <div className="space-y-2.5">
@@ -774,15 +889,31 @@ export function AdminPanel({
                       </div>
                     ) : (
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-[#F8FAFC]">{c.title}</span>
-                            <StatusBadge status={c.status} />
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) => {
+                              setConfirmBulkDelete(false);
+                              if (e.target.checked) {
+                                setSelectedChampIds((prev) => [...prev, c.id]);
+                              } else {
+                                setSelectedChampIds((prev) => prev.filter((id) => id !== c.id));
+                              }
+                            }}
+                            aria-label={`Selecionar ${c.title}`}
+                            className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded accent-[#FF3B30]"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-[#F8FAFC]">{c.title}</span>
+                              <StatusBadge status={c.status} />
+                            </div>
+                            <p className="text-xs text-[#94A3B8]">
+                              {formatDateBR(c.race_date)} • {formatTimeShort(c.start_time)} às{' '}
+                              {formatTimeShort(c.end_time)} • {c.max_players} vagas
+                            </p>
                           </div>
-                          <p className="text-xs text-[#94A3B8]">
-                            {formatDateBR(c.race_date)} • {formatTimeShort(c.start_time)} às{' '}
-                            {formatTimeShort(c.end_time)} • {c.max_players} vagas
-                          </p>
                         </div>
 
                         <div className="flex items-center gap-1.5">

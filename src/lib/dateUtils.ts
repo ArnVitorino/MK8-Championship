@@ -27,14 +27,23 @@ export function parseDateKey(dateKey: string): Date {
   return new Date(y, m - 1, d);
 }
 
+const SHORT_WEEKDAYS_PT = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'] as const;
+
 export function formatDateBR(dateKey: string): string {
   const d = parseDateKey(dateKey);
-  return d.toLocaleDateString('pt-BR', {
-    weekday: 'short',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
+  const weekday = SHORT_WEEKDAYS_PT[d.getDay()];
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const year = d.getFullYear();
+  return `${weekday}, ${day}/${month}/${year}`;
+}
+
+export function formatHourTitle(startTime: string, endTime: string): string {
+  const fmt = (t: string) => {
+    const [h = '00', m = '00'] = t.slice(0, 5).split(':');
+    return m === '00' ? `${h}h` : `${h}h${m}`;
+  };
+  return `${fmt(startTime)} às ${fmt(endTime)}`;
 }
 
 export function formatDateLongBR(dateKey: string): string {
@@ -88,7 +97,7 @@ export function getMonthRange(year: number, monthIndex: number): {
   };
 }
 
-/** Gera todas as sessões padrão de Segunda a Sexta (20h-21h e 23h-00h) entre duas datas */
+/** Gera todas as sessões padrão diárias (20h-21h, 21h-22h e 23h-00h) entre duas datas */
 export function buildWeekdaySessions(
   startDate: Date,
   daysCount: number
@@ -113,30 +122,36 @@ export function buildWeekdaySessions(
 
   for (let i = 0; i < daysCount; i++) {
     const d = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + i);
-    const weekday = d.getDay();
-    if (weekday >= 1 && weekday <= 5) {
-      const dateKey = toDateKey(d);
-      sessions.push(
-        {
-          title: 'Copa 20h • GP Semanal',
-          race_date: dateKey,
-          start_time: '20:00',
-          end_time: '21:00',
-          max_players: 12,
-          status: 'open',
-          notes: '150cc • Sala oficial das 20h às 21h',
-        },
-        {
-          title: 'Copa Corujão 23h • GP Semanal',
-          race_date: dateKey,
-          start_time: '23:00',
-          end_time: '00:00',
-          max_players: 12,
-          status: 'open',
-          notes: '150cc • Sala oficial das 23h às 00h',
-        }
-      );
-    }
+    const dateKey = toDateKey(d);
+    sessions.push(
+      {
+        title: 'Nintendo Switch Online 20h às 21h',
+        race_date: dateKey,
+        start_time: '20:00',
+        end_time: '21:00',
+        max_players: 12,
+        status: 'open',
+        notes: '150cc • Sala oficial das 20h às 21h',
+      },
+      {
+        title: 'Nintendo Switch Online 21h às 22h',
+        race_date: dateKey,
+        start_time: '21:00',
+        end_time: '22:00',
+        max_players: 12,
+        status: 'open',
+        notes: '150cc • Sala oficial das 21h às 22h',
+      },
+      {
+        title: 'Nintendo Switch Online 23h às 00h',
+        race_date: dateKey,
+        start_time: '23:00',
+        end_time: '00:00',
+        max_players: 12,
+        status: 'open',
+        notes: '150cc • Sala oficial das 23h às 00h',
+      }
+    );
   }
 
   return sessions;

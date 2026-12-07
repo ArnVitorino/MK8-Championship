@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CalendarPlus, ChevronLeft, ChevronRight, Clock, Lock, Trophy } from 'lucide-react';
 import type { AdminUser, Championship, Registration } from '../types';
-import { formatTimeShort, getMonthRange, toDateKey } from '../lib/dateUtils';
+import { formatDateBR, formatTimeShort, getMonthRange, toDateKey } from '../lib/dateUtils';
 
 interface CalendarViewProps {
   championships: Championship[];
@@ -114,7 +114,7 @@ export function CalendarView({
                 className="mk-btn-arcade inline-flex items-center gap-1.5 rounded-lg bg-[#FF3B30] px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50"
               >
                 <CalendarPlus className="h-4 w-4" />
-                {generating ? 'Gerando...' : 'Gerar Seg–Sex (20h & 23h)'}
+                {generating ? 'Gerando...' : 'Gerar Diárias (20h, 21h & 23h)'}
               </button>
             )}
 
@@ -253,15 +253,17 @@ export function CalendarView({
                     isToday ? 'border-[#00D2FF] bg-[#151E32]' : 'border-[#293552] bg-[#151E32]/80'
                   }`}
                 >
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="font-arcade text-base text-[#F8FAFC]">Dia {cell.dayNum}</span>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="font-arcade text-sm capitalize text-[#F8FAFC]">
+                      {formatDateBR(cell.dateKey!)}
+                    </span>
                     {isToday && (
                       <span className="rounded bg-[#00D2FF] px-2 py-0.5 font-mono-num text-[10px] font-bold uppercase text-[#090D16]">
                         Hoje
                       </span>
                     )}
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-1.5">
                     {dayChamps.map((c) => {
                       const count = countByChamp.get(c.id) ?? 0;
                       return (

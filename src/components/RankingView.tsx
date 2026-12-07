@@ -1,8 +1,13 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Search, Trophy } from 'lucide-react';
-import type { Championship, Player, Registration } from '../types';
+import { Check, ChevronLeft, ChevronRight, Clock, Copy, Search, Trophy } from 'lucide-react';
+import type { Championship, Player, RankingSlotFilter, Registration } from '../types';
 import { getMonthRange, getWeekRange } from '../lib/dateUtils';
-import { computeRanking } from '../lib/ranking';
+import {
+  buildWhatsAppRankingText,
+  computeRanking,
+  filterChampionshipsByPeriodAndSlot,
+  RANKING_SLOT_OPTIONS,
+} from '../lib/ranking';
 
 interface RankingViewProps {
   mode: 'weekly' | 'monthly';
@@ -19,7 +24,9 @@ export function RankingView({
 }: RankingViewProps) {
   const [weekOffset, setWeekOffset] = useState(0);
   const [monthOffset, setMonthOffset] = useState(0);
+  const [slotFilter, setSlotFilter] = useState<RankingSlotFilter>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [copied, setCopied] = useState(false);
 
   const period = useMemo(() => {
     const now = new Date();
@@ -32,8 +39,16 @@ export function RankingView({
   }, [mode, weekOffset, monthOffset]);
 
   const ranking = useMemo(
-    () => computeRanking(championships, registrations, players, period.startKey, period.endKey),
-    [championships, registrations, players, period]
+    () =>
+      computeRanking(
+        championships,
+        registrations,
+        players,
+        period.startKey,
+        period.endKey,
+        slotFilter
+      ),
+    [championships, registrations, players, period, slotFilter]
   );
 
   const filteredRanking = useMemo(() => {
@@ -44,13 +59,19 @@ export function RankingView({
 
   const periodRacesCount = useMemo(
     () =>
-      championships.filter(
-        (c) => c.race_date >= period.startKey && c.race_date <= period.endKey
+      filterChampionshipsByPeriodAndSlot(
+        championships,
+        period.startKey,
+        period.endKey,
+        slotFilter
       ).length,
-    [championships, period]
+    [championships, period, slotFilter]
   );
 
-  // Ordem visual do Pódio Broadcast: 2º - 1º - 3º
+  const activeSlotLabel =
+    RANKING_SLOT_OPTIONS.find((opt) => opt.id === slotFilter)?.label ?? 'Geral (Todos)';
+
+  // Ordem visual do Pódio Broadcast: 2º - 1º - 3º no desktop; 1º - 2º - 3º no celular
   const podiumOrder = useMemo(() => {
     const p1 = ranking[0];
     const p2 = ranking[1];
@@ -59,7 +80,7 @@ export function RankingView({
     if (p2) {
       items.push({
         entry: p2,
-        heightClass: 'md:pt-4',
+        heightClass: 'order-2 md:order-1 md:pt-4',
         borderClass: 'border-[#CBD5E1]/60',
         rankColor: 'text-[#CBD5E1]',
       });
@@ -67,7 +88,7 @@ export function RankingView({
     if (p1) {
       items.push({
         entry: p1,
-        heightClass: 'md:pt-0',
+        heightClass: 'order-1 md:order-2 md:pt-0',
         borderClass: 'border-[#FACC15]',
         rankColor: 'text-[#FACC15]',
       });
@@ -75,7 +96,7 @@ export function RankingView({
     if (p3) {
       items.push({
         entry: p3,
-        heightClass: 'md:pt-6',
+        heightClass: 'order-3 md:pt-6',
         borderClass: 'border-[#FB923C]/60',
         rankColor: 'text-[#FB923C]',
       });
@@ -98,10 +119,21 @@ export function RankingView({
     else setMonthOffset(0);
   };
 
+  const handleCopyRankingWhatsApp = async () => {
+    const text = buildWhatsAppRankingText(mode, slotFilter, period.label, ranking);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      // ignore clipboard errors when permission denied
+    }
+  };
+
   return (
     <div className="space-y-5">
-      {/* Hero Podium Stage (com banner sutil ao fundo igual ao Stitch) */}
-      <section className="mk-card relative overflow-hidden rounded-xl p-5">
+      {/* Hero Podium Stage */}
+      <section className="mk-card relative overflow-hidden rounded-xl p-4 sm:p-5">
         <img
           src="/images/mk_cup_banner.jpg"
           alt=""
@@ -109,13 +141,16 @@ export function RankingView({
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
         />
 
-        <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative z-10 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="font-mono-num text-xs font-bold uppercase tracking-wider text-[#00D2FF]">
-              {mode === 'weekly' ? 'Classificação da Semana (Seg–Dom)' : 'Classificação Mensal'}
+              {mode === 'weekly' ? 'Classificação da Semana (Seg–Dom)' : 'Classificação Mensal'} ·{' '}
+              {activeSlotLabel}
             </p>
-            <h2 className="font-arcade text-2xl text-[#F8FAFC] sm:text-[26px]">
-              {mode === 'weekly' ? `Ranking Semanal · ${period.label}` : `Ranking · ${period.label}`}
+            <h2 className="font-arcade text-xl text-[#F8FAFC] sm:text-[26px]">
+              {mode === 'weekly'
+                ? `Ranking Semanal · ${period.label}`
+                : `Ranking · ${period.label}`}
             </h2>
             <p className="text-[13px] text-[#94A3B8]">
               Pontuação acumulada lançada diariamente pelo ADM ·{' '}
@@ -124,32 +159,72 @@ export function RankingView({
             </p>
           </div>
 
-          <div className="flex items-center gap-1 self-start rounded-lg border border-[#293552] bg-[#090D16]/90 p-1">
+          <div className="flex flex-wrap items-center gap-2 self-start">
             <button
               type="button"
-              onClick={handlePrev}
-              className="rounded p-1.5 text-[#94A3B8] hover:bg-[#151E32] hover:text-[#F8FAFC]"
+              disabled={ranking.length === 0}
+              onClick={handleCopyRankingWhatsApp}
+              className="mk-btn-arcade inline-flex items-center gap-1.5 rounded-lg bg-[#00D2FF] px-3 py-2 text-xs font-bold text-[#090D16] disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <ChevronLeft className="h-5 w-5" />
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? 'Copiado!' : 'Copiar WhatsApp'}
             </button>
-            <button
-              type="button"
-              onClick={handleReset}
-              className="rounded px-2.5 py-1 text-xs font-semibold text-[#F8FAFC] hover:bg-[#151E32]"
-            >
-              {mode === 'weekly' ? 'Semana Atual' : 'Mês Atual'}
-            </button>
-            <button
-              type="button"
-              onClick={handleNext}
-              className="rounded p-1.5 text-[#94A3B8] hover:bg-[#151E32] hover:text-[#F8FAFC]"
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
+
+            <div className="flex items-center gap-1 rounded-lg border border-[#293552] bg-[#090D16]/90 p-1">
+              <button
+                type="button"
+                onClick={handlePrev}
+                className="rounded p-1.5 text-[#94A3B8] hover:bg-[#151E32] hover:text-[#F8FAFC]"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleReset}
+                className="rounded px-2.5 py-1 text-xs font-semibold text-[#F8FAFC] hover:bg-[#151E32]"
+              >
+                {mode === 'weekly' ? 'Semana Atual' : 'Mês Atual'}
+              </button>
+              <button
+                type="button"
+                onClick={handleNext}
+                className="rounded p-1.5 text-[#94A3B8] hover:bg-[#151E32] hover:text-[#F8FAFC]"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Pódio Visual em 3 degraus (2º - 1º - 3º) */}
+        {/* Seletor de Recorte por Horário (Geral, 20h, 21h, 23h) */}
+        <div className="relative z-10 mt-4 flex flex-wrap items-center gap-2 border-t border-[#293552]/80 pt-3">
+          <span className="inline-flex items-center gap-1.5 font-mono-num text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
+            <Clock className="h-3.5 w-3.5 text-[#00D2FF]" />
+            Horário:
+          </span>
+          <div className="grid w-full grid-cols-2 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:gap-2">
+            {RANKING_SLOT_OPTIONS.map((opt) => {
+              const isSelected = slotFilter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setSlotFilter(opt.id)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    isSelected
+                      ? 'bg-[#FF3B30] text-white shadow-sm shadow-[#FF3B30]/30'
+                      : 'border border-[#293552] bg-[#090D16]/80 text-[#94A3B8] hover:border-[#00D2FF]/60 hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  <span className="hidden sm:inline">{opt.label}</span>
+                  <span className="sm:hidden">{opt.shortLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Pódio Visual em 3 degraus */}
         {podiumOrder.length > 0 && (
           <div className="relative z-10 mt-4 grid grid-cols-1 items-end gap-3 pt-2 md:grid-cols-3">
             {podiumOrder.map((item) => (
@@ -157,20 +232,20 @@ export function RankingView({
                 <div
                   className={`flex flex-col gap-1.5 rounded-lg border ${item.borderClass} bg-[#151E32]/90 p-3.5 shadow-lg`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className={`font-mono-num text-[13px] font-bold ${item.rankColor}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`font-mono-num shrink-0 text-[13px] font-bold ${item.rankColor}`}>
                       {item.entry.position}º
                     </span>
-                    <span className="font-mono-num text-[13px] font-bold text-[#00D2FF]">
-                      {item.entry.totalPoints} pts
+                    <span className="font-mono-num truncate text-[13px] font-bold text-[#00D2FF]">
+                      {item.entry.totalPoints.toLocaleString('pt-BR')} pts
                     </span>
                   </div>
                   <p className="truncate font-arcade text-[16px] text-[#F8FAFC]">
                     {item.entry.playerName}
                   </p>
-                  <p className="text-[12px] text-[#94A3B8]">
+                  <p className="truncate text-[12px] text-[#94A3B8]">
                     {item.entry.racesPlayed} {item.entry.racesPlayed === 1 ? 'corrida' : 'corridas'} ·
-                    Melhor: {item.entry.bestScore} pts
+                    Melhor: {item.entry.bestScore.toLocaleString('pt-BR')} pts
                   </p>
                 </div>
               </div>
@@ -183,16 +258,18 @@ export function RankingView({
         <div className="mk-card rounded-xl p-10 text-center">
           <Trophy className="mx-auto h-12 w-12 text-[#94A3B8]" />
           <h3 className="mt-3 font-arcade text-xl text-[#F8FAFC]">
-            Nenhuma pontuação lançada neste período
+            Nenhuma pontuação lançada neste recorte
           </h3>
           <p className="mt-1 text-sm text-[#94A3B8]">
-            Assim que o ADM lançar os pontos diários dos campeonatos, o ranking será atualizado automaticamente.
+            Assim que o ADM lançar os pontos diários ({activeSlotLabel}), o ranking será atualizado automaticamente.
           </p>
         </div>
       ) : (
         <section className="mk-card overflow-hidden rounded-xl">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#293552] bg-[#151E32]/60 px-5 py-3.5">
-            <h3 className="font-arcade text-[17px] text-[#F8FAFC]">Tabela Oficial</h3>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#293552] bg-[#151E32]/60 px-4 py-3.5 sm:px-5">
+            <h3 className="font-arcade text-[17px] text-[#F8FAFC]">
+              Tabela Oficial · {activeSlotLabel}
+            </h3>
             <label className="relative flex w-full items-center sm:w-64">
               <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[#94A3B8]" />
               <input
@@ -200,7 +277,7 @@ export function RankingView({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Filtrar piloto..."
-                className="w-full rounded-lg border border-[#293552] bg-[#090D16] py-1.5 pl-9 pr-3 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8] outline-none focus:border-[#00D2FF]"
+                className="w-full rounded-lg border border-[#293552] bg-[#090D16] py-1.5 pl-9 pr-3 text-base text-[#F8FAFC] placeholder:text-[#94A3B8] outline-none focus:border-[#00D2FF] sm:text-sm"
               />
             </label>
           </div>
@@ -209,12 +286,12 @@ export function RankingView({
             <table className="w-full border-collapse text-left text-sm">
               <thead className="border-b border-[#293552] bg-[#151E32]/80 text-[12px] text-[#94A3B8]">
                 <tr>
-                  <th className="w-16 px-4 py-2.5">Pos</th>
-                  <th className="px-4 py-2.5">Piloto</th>
-                  <th className="px-4 py-2.5 text-center">Corridas</th>
+                  <th className="w-14 px-3 py-2.5 sm:w-16 sm:px-4">Pos</th>
+                  <th className="px-3 py-2.5 sm:px-4">Piloto</th>
+                  <th className="px-3 py-2.5 text-center sm:px-4">Corridas</th>
                   <th className="hidden px-4 py-2.5 text-center sm:table-cell">Melhor Dia</th>
                   <th className="hidden px-4 py-2.5 text-center sm:table-cell">Média</th>
-                  <th className="px-4 py-2.5 text-right">Pontos</th>
+                  <th className="px-3 py-2.5 text-right sm:px-4">Pontos</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#293552]/60">
@@ -230,23 +307,23 @@ export function RankingView({
 
                   return (
                     <tr key={entry.playerId} className="transition-colors hover:bg-[#151E32]/50">
-                      <td className={`font-mono-num px-4 py-2.5 text-[13px] font-bold ${posColor}`}>
+                      <td className={`font-mono-num px-3 py-2.5 text-[13px] font-bold sm:px-4 ${posColor}`}>
                         {entry.position}º
                       </td>
-                      <td className="px-4 py-2.5 text-[14px] font-semibold text-[#F8FAFC]">
+                      <td className="px-3 py-2.5 text-[14px] font-semibold text-[#F8FAFC] sm:px-4">
                         {entry.playerName}
                       </td>
-                      <td className="font-mono-num px-4 py-2.5 text-center text-[13px] text-[#94A3B8]">
+                      <td className="font-mono-num px-3 py-2.5 text-center text-[13px] text-[#94A3B8] sm:px-4">
                         {entry.racesPlayed}
                       </td>
-                      <td className="font-mono-num hidden px-4 py-2.5 text-center text-[13px] text-[#94A3B8] sm:table-cell">
-                        {entry.bestScore} pts
+                      <td className="font-mono-num hidden whitespace-nowrap px-4 py-2.5 text-center text-[13px] text-[#94A3B8] sm:table-cell">
+                        {entry.bestScore.toLocaleString('pt-BR')} pts
                       </td>
-                      <td className="font-mono-num hidden px-4 py-2.5 text-center text-[13px] text-[#94A3B8] sm:table-cell">
-                        {entry.averageScore}
+                      <td className="font-mono-num hidden whitespace-nowrap px-4 py-2.5 text-center text-[13px] text-[#94A3B8] sm:table-cell">
+                        {entry.averageScore.toLocaleString('pt-BR')}
                       </td>
-                      <td className="font-mono-num px-4 py-2.5 text-right text-[14px] font-bold text-[#00D2FF]">
-                        {entry.totalPoints} pts
+                      <td className="font-mono-num whitespace-nowrap px-3 py-2.5 text-right text-[14px] font-bold text-[#00D2FF] sm:px-4">
+                        {entry.totalPoints.toLocaleString('pt-BR')} pts
                       </td>
                     </tr>
                   );

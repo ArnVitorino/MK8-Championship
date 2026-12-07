@@ -11,6 +11,7 @@ import {
   adminSaveScores,
   createChampionship,
   deleteChampionship,
+  deleteChampionships,
   fetchAllData,
   generateWeekdaySchedule,
   getCurrentAdmin,
@@ -247,6 +248,10 @@ export function App() {
                 }}
                 onDeleteChampionship={async (id) => {
                   await deleteChampionship(id);
+                  await refreshData();
+                }}
+                onDeleteChampionships={async (ids) => {
+                  await deleteChampionships(ids);
                   await refreshData();
                 }}
                 onSaveScores={async (champId, scores, markFinished) => {

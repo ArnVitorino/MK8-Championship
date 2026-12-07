@@ -441,6 +441,22 @@ export async function deleteChampionship(id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+export async function deleteChampionships(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+
+  if (!isSupabaseConfigured || !supabase) {
+    const idSet = new Set(ids);
+    const state = loadDemoState();
+    state.championships = state.championships.filter((c) => !idSet.has(c.id));
+    state.registrations = state.registrations.filter((r) => !idSet.has(r.championship_id));
+    saveDemoState(state);
+    return;
+  }
+
+  const { error } = await supabase.from('championships').delete().in('id', ids);
+  if (error) throw new Error(error.message);
+}
+
 export async function adminRemoveRegistration(registrationId: string): Promise<void> {
   if (!isSupabaseConfigured || !supabase) {
     const state = loadDemoState();

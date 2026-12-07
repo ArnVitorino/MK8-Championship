@@ -58,7 +58,7 @@ export function Navbar({
                   MK8 Deluxe · Switch
                 </span>
                 <span className="font-mono-num hidden text-[11px] text-[#94A3B8] sm:inline">
-                  SEG–SEX • 20H &amp; 23H
+                  20H • 21H • 23H
                 </span>
                 <span
                   className={`font-mono-num inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold uppercase ${
@@ -81,16 +81,16 @@ export function Navbar({
             </div>
           </button>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-2.5">
             <InstallAppButton />
             {nextChampionship && (
               <button
                 type="button"
                 onClick={() => onOpenChampionship(nextChampionship.race_date, nextChampionship.id)}
-                className="flex items-center gap-2 rounded-lg border border-[#293552] bg-[#151E32]/90 px-3.5 py-2 text-left transition hover:border-[#00D2FF]"
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-[#293552] bg-[#151E32]/90 px-3 py-2 text-left transition hover:border-[#00D2FF] sm:flex-initial sm:justify-start sm:px-3.5"
               >
                 <span className="h-2 w-2 shrink-0 rounded-full bg-[#00D2FF]" />
-                <span className="font-mono-num text-[12px] text-[#F8FAFC]">
+                <span className="font-mono-num truncate text-[12px] text-[#F8FAFC]">
                   {formatDateBR(nextChampionship.race_date)} ·{' '}
                   {formatTimeShort(nextChampionship.start_time)} ·{' '}
                   <strong className="text-[#00D2FF]">
@@ -103,7 +103,7 @@ export function Navbar({
             <button
               type="button"
               onClick={() => onTabChange('admin')}
-              className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-[13px] font-semibold transition-colors ${
+              className={`inline-flex items-center justify-center gap-2 rounded-lg border px-3 py-2 text-[13px] font-semibold transition-colors sm:px-3.5 ${
                 adminUser
                   ? 'border-[#FF3B30] bg-[#FF3B30]/15 text-[#F8FAFC]'
                   : activeTab === 'admin'
@@ -114,7 +114,10 @@ export function Navbar({
               <ShieldCheck
                 className={`h-4 w-4 ${adminUser ? 'text-[#FF3B30]' : 'text-[#00D2FF]'}`}
               />
-              <span>{adminUser ? 'Modo: ADM (Total)' : 'Entrar como ADM'}</span>
+              <span className="hidden sm:inline">
+                {adminUser ? 'Modo: ADM (Total)' : 'Entrar como ADM'}
+              </span>
+              <span className="sm:hidden">{adminUser ? 'ADM' : 'ADM'}</span>
             </button>
           </div>
         </div>
@@ -122,7 +125,7 @@ export function Navbar({
         {/* Barra de Abas Separadas */}
         <nav
           aria-label="Seções do campeonato"
-          className="flex flex-wrap items-center gap-2 border-t border-[#293552] bg-[#090D16]/70 px-4 py-2.5 sm:px-5"
+          className="grid grid-cols-4 gap-1.5 border-t border-[#293552] bg-[#090D16]/70 px-3 py-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-2 sm:px-5"
         >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -132,7 +135,7 @@ export function Navbar({
                 key={item.id}
                 type="button"
                 onClick={() => onTabChange(item.id)}
-                className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-colors ${
+                className={`inline-flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-[11px] font-semibold transition-colors sm:flex-row sm:gap-2 sm:px-3.5 sm:text-[13px] ${
                   isActive
                     ? 'bg-[#FF3B30] text-white shadow-md shadow-[#FF3B30]/20'
                     : 'border border-[#293552] bg-[#151E32]/70 text-[#94A3B8] hover:border-[#00D2FF]/60 hover:text-[#F8FAFC]'
