@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Clock, Copy, Search, Trophy } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Clock, Copy, Crown, ImageDown, Search, Trophy } from 'lucide-react';
 import type { Championship, Player, RankingSlotFilter, Registration } from '../types';
 import { getMonthRange, getWeekRange } from '../lib/dateUtils';
 import {
@@ -8,6 +8,10 @@ import {
   filterChampionshipsByPeriodAndSlot,
   RANKING_SLOT_OPTIONS,
 } from '../lib/ranking';
+import { getCharacterMeta } from '../lib/characters';
+import { downloadPodiumCardPng } from '../lib/podiumCard';
+import { computePlayerStats, getQuickRowBadges } from '../lib/playerStats';
+import { PlayerProfileModal } from './PlayerProfileModal';
 
 interface RankingViewProps {
   mode: 'weekly' | 'monthly';
@@ -27,6 +31,13 @@ export function RankingView({
   const [slotFilter, setSlotFilter] = useState<RankingSlotFilter>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [copied, setCopied] = useState(false);
+  const [downloadingCard, setDownloadingCard] = useState(false);
+  const [selectedPlayerId, setSelectedPlayerId] = useState<string | null>(null);
+
+  const selectedPlayerStats = useMemo(() => {
+    if (!selectedPlayerId) return null;
+    return computePlayerStats(selectedPlayerId, championships, registrations, players);
+  }, [selectedPlayerId, championships, registrations, players]);
 
   const period = useMemo(() => {
     const now = new Date();
@@ -37,6 +48,28 @@ export function RankingView({
     const targetMonth = new Date(now.getFullYear(), now.getMonth() + monthOffset, 1);
     return getMonthRange(targetMonth.getFullYear(), targetMonth.getMonth());
   }, [mode, weekOffset, monthOffset]);
+
+  const previousPeriod = useMemo(() => {
+    const now = new Date();
+    if (mode === 'weekly') {
+      const ref = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (weekOffset - 1) * 7);
+      return getWeekRange(ref);
+    }
+    const targetMonth = new Date(now.getFullYear(), now.getMonth() + monthOffset - 1, 1);
+    return getMonthRange(targetMonth.getFullYear(), targetMonth.getMonth());
+  }, [mode, weekOffset, monthOffset]);
+
+  const previousChampion = useMemo(() => {
+    const prev = computeRanking(
+      championships,
+      registrations,
+      players,
+      previousPeriod.startKey,
+      previousPeriod.endKey,
+      slotFilter
+    );
+    return prev[0] ?? null;
+  }, [championships, registrations, players, previousPeriod, slotFilter]);
 
   const ranking = useMemo(
     () =>
@@ -130,6 +163,16 @@ export function RankingView({
     }
   };
 
+  const handleDownloadCard = async () => {
+    if (ranking.length === 0) return;
+    setDownloadingCard(true);
+    try {
+      await downloadPodiumCardPng(mode, slotFilter, period.label, ranking);
+    } finally {
+      setDownloadingCard(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Hero Podium Stage */}
@@ -160,6 +203,16 @@ export function RankingView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 self-start">
+            <button
+              type="button"
+              disabled={ranking.length === 0 || downloadingCard}
+              onClick={handleDownloadCard}
+              className="mk-btn-arcade inline-flex items-center gap-1.5 rounded-lg border border-[#FACC15]/50 bg-[#FACC15]/15 px-3 py-2 text-xs font-bold text-[#FACC15] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              <ImageDown className="h-3.5 w-3.5" />
+              {downloadingCard ? 'Gerando...' : 'Card Pódio (PNG)'}
+            </button>
+
             <button
               type="button"
               disabled={ranking.length === 0}
@@ -224,13 +277,35 @@ export function RankingView({
           </div>
         </div>
 
+        {/* Hall da Fama — Campeão do Período Anterior */}
+        {previousChampion && (
+          <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#FACC15]/35 bg-[#FACC15]/10 px-3.5 py-2 text-xs">
+            <div className="flex items-center gap-2">
+              <Crown className="h-4 w-4 shrink-0 text-[#FACC15]" />
+              <span className="font-bold text-[#FACC15]">Hall da Fama</span>
+              <span className="text-[#94A3B8]">({previousPeriod.label}):</span>
+              <strong className="text-[#F8FAFC]">
+                {getCharacterMeta(previousChampion.favoriteCharacter)?.emoji
+                  ? `${getCharacterMeta(previousChampion.favoriteCharacter)!.emoji} `
+                  : ''}
+                {previousChampion.playerName}
+              </strong>
+            </div>
+            <span className="font-mono-num font-bold text-[#FACC15]">
+              {previousChampion.totalPoints.toLocaleString('pt-BR')} pts
+            </span>
+          </div>
+        )}
+
         {/* Pódio Visual em 3 degraus */}
         {podiumOrder.length > 0 && (
           <div className="relative z-10 mt-4 grid grid-cols-1 items-end gap-3 pt-2 md:grid-cols-3">
             {podiumOrder.map((item) => (
               <div key={item.entry.playerId} className={item.heightClass}>
-                <div
-                  className={`flex flex-col gap-1.5 rounded-lg border ${item.borderClass} bg-[#151E32]/90 p-3.5 shadow-lg`}
+                <button
+                  type="button"
+                  onClick={() => setSelectedPlayerId(item.entry.playerId)}
+                  className={`flex w-full flex-col gap-1.5 rounded-lg border ${item.borderClass} bg-[#151E32]/90 p-3.5 text-left shadow-lg transition hover:border-[#00D2FF]`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className={`font-mono-num shrink-0 text-[13px] font-bold ${item.rankColor}`}>
@@ -241,13 +316,18 @@ export function RankingView({
                     </span>
                   </div>
                   <p className="truncate font-arcade text-[16px] text-[#F8FAFC]">
+                    {getCharacterMeta(item.entry.favoriteCharacter)?.emoji && (
+                      <span className="mr-1.5">
+                        {getCharacterMeta(item.entry.favoriteCharacter)!.emoji}
+                      </span>
+                    )}
                     {item.entry.playerName}
                   </p>
                   <p className="truncate text-[12px] text-[#94A3B8]">
                     {item.entry.racesPlayed} {item.entry.racesPlayed === 1 ? 'corrida' : 'corridas'} ·
                     Melhor: {item.entry.bestScore.toLocaleString('pt-BR')} pts
                   </p>
-                </div>
+                </button>
               </div>
             ))}
           </div>
@@ -311,7 +391,22 @@ export function RankingView({
                         {entry.position}º
                       </td>
                       <td className="px-3 py-2.5 text-[14px] font-semibold text-[#F8FAFC] sm:px-4">
-                        {entry.playerName}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPlayerId(entry.playerId)}
+                          className="inline-flex items-center gap-1.5 text-left transition hover:text-[#00D2FF]"
+                          title="Ver estatísticas e conquistas"
+                        >
+                          {getCharacterMeta(entry.favoriteCharacter)?.emoji && (
+                            <span>{getCharacterMeta(entry.favoriteCharacter)!.emoji}</span>
+                          )}
+                          <span>{entry.playerName}</span>
+                          {getQuickRowBadges(entry).map((b) => (
+                            <span key={b.id} title={b.label} className="text-xs">
+                              {b.emoji}
+                            </span>
+                          ))}
+                        </button>
                       </td>
                       <td className="font-mono-num px-3 py-2.5 text-center text-[13px] text-[#94A3B8] sm:px-4">
                         {entry.racesPlayed}
@@ -332,6 +427,13 @@ export function RankingView({
             </table>
           </div>
         </section>
+      )}
+
+      {selectedPlayerStats && (
+        <PlayerProfileModal
+          stats={selectedPlayerStats}
+          onClose={() => setSelectedPlayerId(null)}
+        />
       )}
     </div>
   );

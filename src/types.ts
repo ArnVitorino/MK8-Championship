@@ -6,6 +6,7 @@ export interface Player {
   id: string;
   name: string;
   normalized_name: string;
+  favorite_character?: string | null;
   created_at: string;
 }
 
@@ -29,6 +30,7 @@ export interface Registration {
   slot_position: number;
   is_waitlist: boolean;
   score: number | null;
+  character_name?: string | null;
   locked: boolean;
   created_at: string;
 }
@@ -41,6 +43,7 @@ export interface RankingEntry {
   bestScore: number;
   averageScore: number;
   position: number;
+  favoriteCharacter?: string | null;
 }
 
 export type AppTab = 'daily' | 'calendar' | 'weekly' | 'monthly' | 'admin';

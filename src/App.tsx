@@ -168,8 +168,8 @@ export function App() {
                   setSelectedChampionshipId(null);
                 }}
                 onSelectChampionship={(id) => setSelectedChampionshipId(id)}
-                onRegisterPlayer={async (champId, name) => {
-                  await registerPlayerInChampionship(champId, name, Boolean(adminUser));
+                onRegisterPlayer={async (champId, name, characterName) => {
+                  await registerPlayerInChampionship(champId, name, Boolean(adminUser), characterName);
                   await refreshData();
                 }}
                 onAdminRemoveRegistration={async (regId) => {

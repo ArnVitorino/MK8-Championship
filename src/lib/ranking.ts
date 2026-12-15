@@ -83,6 +83,7 @@ export function computeRanking(
     ...entry,
     averageScore: Math.round((entry.totalPoints / entry.racesPlayed) * 10) / 10,
     position: idx + 1,
+    favoriteCharacter: playerMap.get(entry.playerId)?.favorite_character ?? null,
   }));
 }
 

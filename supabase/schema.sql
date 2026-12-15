@@ -37,6 +37,7 @@ create table if not exists public.players (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   normalized_name text not null unique,
+  favorite_character text,
   created_at timestamptz not null default now()
 );
 
@@ -109,6 +110,7 @@ create table if not exists public.registrations (
   slot_position integer not null default 1,
   is_waitlist boolean not null default false,
   score bigint check (score is null or score >= 0),
+  character_name text,
   locked boolean not null default true,
   created_at timestamptz not null default now(),
   unique (championship_id, player_id)

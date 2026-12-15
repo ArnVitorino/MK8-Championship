@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -9,6 +9,7 @@ import {
   PlusCircle,
   ShieldCheck,
   Sparkles,
+  Timer,
   Trash2,
   Trophy,
   UserCheck,
@@ -25,6 +26,7 @@ import {
   toDateKey,
 } from '../lib/dateUtils';
 import { buildWhatsAppListText } from '../lib/ranking';
+import { getCharacterMeta, MK_CHARACTERS } from '../lib/characters';
 
 interface DailyListViewProps {
   championships: Championship[];
@@ -34,7 +36,11 @@ interface DailyListViewProps {
   selectedChampionshipId: string | null;
   onSelectDate: (dateKey: string) => void;
   onSelectChampionship: (id: string) => void;
-  onRegisterPlayer: (championshipId: string, name: string) => Promise<void>;
+  onRegisterPlayer: (
+    championshipId: string,
+    name: string,
+    characterName?: string | null
+  ) => Promise<void>;
   onAdminRemoveRegistration: (regId: string) => Promise<void>;
   onOpenAdminScores: (championshipId: string) => void;
   adminUser: AdminUser | null;
@@ -54,6 +60,8 @@ export function DailyListView({
   adminUser,
 }: DailyListViewProps) {
   const [nameInput, setNameInput] = useState('');
+  const [selectedCharacter, setSelectedCharacter] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -118,9 +126,50 @@ export function DailyListView({
   const nextAvailableSlot = activeRegistrations.length + 1;
   const willBeWaitlist = activeChampionship ? nextAvailableSlot > activeChampionship.max_players : false;
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const countdownInfo = useMemo(() => {
+    if (!activeChampionship) return null;
+    const startStr = `${activeChampionship.race_date}T${formatTimeShort(activeChampionship.start_time)}:00`;
+    const startMs = new Date(startStr).getTime();
+    if (Number.isNaN(startMs)) return null;
+
+    const diffSec = Math.floor((startMs - nowMs) / 1000);
+    if (diffSec <= 0) {
+      return { lockedByTime: true, label: 'Horário atingido • Inscrições travadas' };
+    }
+
+    const days = Math.floor(diffSec / 86400);
+    const hours = Math.floor((diffSec % 86400) / 3600);
+    const mins = Math.floor((diffSec % 3600) / 60);
+    const secs = diffSec % 60;
+
+    if (days > 0) {
+      return { lockedByTime: false, label: `Começa em ${days}d ${hours}h ${mins}m` };
+    }
+    if (hours > 0) {
+      return {
+        lockedByTime: false,
+        label: `Começa em ${hours}h ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`,
+      };
+    }
+    return {
+      lockedByTime: false,
+      label: `Começa em ${String(mins).padStart(2, '0')}m ${String(secs).padStart(2, '0')}s`,
+    };
+  }, [activeChampionship, nowMs]);
+
+  const isRegistrationClosed =
+    !activeChampionship ||
+    (!adminUser &&
+      (activeChampionship.status !== 'open' || Boolean(countdownInfo?.lockedByTime)));
+
   const canRegister =
     Boolean(activeChampionship) &&
-    (activeChampionship?.status === 'open' || Boolean(adminUser)) &&
+    !isRegistrationClosed &&
     cleanDisplayName(nameInput).length >= 2 &&
     !duplicateInSession;
 
@@ -136,7 +185,7 @@ export function DailyListView({
     setSubmitting(true);
     setFeedback(null);
     try {
-      await onRegisterPlayer(activeChampionship.id, nameInput);
+      await onRegisterPlayer(activeChampionship.id, nameInput, selectedCharacter);
       setFeedback({
         type: 'success',
         text: willBeWaitlist
@@ -144,6 +193,7 @@ export function DailyListView({
           : `${cleanDisplayName(nameInput)} confirmado na vaga #${nextAvailableSlot} e travado!`,
       });
       setNameInput('');
+      setSelectedCharacter(null);
       setConfirmModalOpen(false);
     } catch (err) {
       setFeedback({
@@ -315,11 +365,29 @@ export function DailyListView({
                     Digite seu nome ou escolha um piloto já cadastrado para manter sua pontuação unificada no ranking.
                   </p>
 
-                  {activeChampionship.status !== 'open' && !adminUser ? (
+                  {countdownInfo && (
+                    <div
+                      className={`mt-3 flex items-center gap-2 rounded-lg border px-3 py-2 font-mono-num text-xs font-bold ${
+                        countdownInfo.lockedByTime
+                          ? 'border-[#FF3B30]/40 bg-[#FF3B30]/10 text-[#FF3B30]'
+                          : 'border-[#00D2FF]/35 bg-[#00D2FF]/10 text-[#00D2FF]'
+                      }`}
+                    >
+                      <Timer className="h-4 w-4 shrink-0" />
+                      <span>{countdownInfo.label}</span>
+                    </div>
+                  )}
+
+                  {isRegistrationClosed ? (
                     <div className="mt-4 rounded-lg border border-[#FACC15]/30 bg-[#151E32] p-4 text-sm text-[#F8FAFC]">
                       <div className="flex items-center gap-2 font-bold text-[#FACC15]">
                         <Lock className="h-4 w-4" />
-                        Inscrições {activeChampionship.status === 'finished' ? 'Finalizadas' : 'Travadas'}
+                        Inscrições{' '}
+                        {activeChampionship.status === 'finished'
+                          ? 'Finalizadas'
+                          : countdownInfo?.lockedByTime
+                            ? 'Travadas pelo Horário'
+                            : 'Travadas'}
                       </div>
                       <p className="mt-1 text-xs text-[#94A3B8]">
                         Apenas o ADM pode adicionar, remover ou editar participantes desta lista agora.
@@ -358,6 +426,9 @@ export function DailyListView({
                                 onMouseDown={(e) => {
                                   e.preventDefault();
                                   setNameInput(p.name);
+                                  if (p.favorite_character) {
+                                    setSelectedCharacter(p.favorite_character);
+                                  }
                                   setShowSuggestions(false);
                                 }}
                                 className="flex w-full items-center justify-between px-3 py-2 text-left text-sm font-semibold text-[#F8FAFC] hover:bg-[#00D2FF]/15"
@@ -371,6 +442,35 @@ export function DailyListView({
                             ))}
                           </div>
                         )}
+                      </div>
+
+                      {/* Seletor de Personagem MK8 */}
+                      <div>
+                        <label className="mb-1.5 block font-mono-num text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
+                          Personagem (opcional)
+                        </label>
+                        <div className="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto rounded-lg border border-[#293552] bg-[#090D16]/80 p-2">
+                          {MK_CHARACTERS.map((char) => {
+                            const active = selectedCharacter === char.name;
+                            return (
+                              <button
+                                key={char.id}
+                                type="button"
+                                onClick={() =>
+                                  setSelectedCharacter(active ? null : char.name)
+                                }
+                                className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition ${
+                                  active
+                                    ? 'bg-[#00D2FF] text-[#090D16]'
+                                    : 'border border-[#293552] bg-[#151E32] text-[#F8FAFC] hover:border-[#00D2FF]/60'
+                                }`}
+                              >
+                                <span>{char.emoji}</span>
+                                <span>{char.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
 
                       {duplicateInSession && (
@@ -463,6 +563,11 @@ export function DailyListView({
                       const displayName = reg
                         ? playerMap.get(reg.player_id)?.name ?? reg.player_name_snapshot
                         : null;
+                      const charMeta = reg
+                        ? getCharacterMeta(
+                            reg.character_name ?? playerMap.get(reg.player_id)?.favorite_character
+                          )
+                        : null;
 
                       return (
                         <div
@@ -493,11 +598,12 @@ export function DailyListView({
                             {reg ? (
                               <div className="min-w-0">
                                 <p className="truncate text-[13px] font-semibold text-[#F8FAFC]">
+                                  {charMeta && <span className="mr-1">{charMeta.emoji}</span>}
                                   {displayName}
                                 </p>
                                 <p className="flex items-center gap-1 text-[11px] text-[#94A3B8]">
                                   <Lock className="h-3 w-3 text-[#00D2FF]" />
-                                  Travado
+                                  {charMeta ? charMeta.name : 'Travado'}
                                 </p>
                               </div>
                             ) : (

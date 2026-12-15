@@ -171,7 +171,8 @@ export async function fetchAllData(): Promise<{
 export async function registerPlayerInChampionship(
   championshipId: string,
   rawName: string,
-  isAdminAction = false
+  isAdminAction = false,
+  characterName?: string | null
 ): Promise<{ registration: Registration; player: Player }> {
   const displayName = cleanDisplayName(rawName);
   const norm = normalizeName(displayName);
@@ -194,9 +195,12 @@ export async function registerPlayerInChampionship(
         id: createId(),
         name: displayName,
         normalized_name: norm,
+        favorite_character: characterName ?? null,
         created_at: new Date().toISOString(),
       };
       state.players.push(player);
+    } else if (characterName) {
+      player.favorite_character = characterName;
     }
 
     const already = state.registrations.find(
@@ -217,6 +221,7 @@ export async function registerPlayerInChampionship(
       slot_position: nextSlot,
       is_waitlist: nextSlot > champ.max_players,
       score: null,
+      character_name: characterName ?? player.favorite_character ?? null,
       locked: true,
       created_at: new Date().toISOString(),
     };
@@ -241,7 +246,11 @@ export async function registerPlayerInChampionship(
   } else {
     const { data: createdPlayer, error: createPlayerErr } = await supabase
       .from('players')
-      .insert({ name: displayName, normalized_name: norm })
+      .insert({
+        name: displayName,
+        normalized_name: norm,
+        favorite_character: characterName ?? null,
+      })
       .select()
       .single();
 
@@ -265,6 +274,7 @@ export async function registerPlayerInChampionship(
       championship_id: championshipId,
       player_id: player.id,
       player_name_snapshot: player.name,
+      character_name: characterName ?? player.favorite_character ?? null,
     })
     .select()
     .single();
