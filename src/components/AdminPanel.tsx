@@ -457,24 +457,24 @@ export function AdminPanel({
                 return (
                   <div
                     key={reg.id}
-                    className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 ${
+                    className={`flex flex-col gap-2.5 rounded-lg border px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${
                       reg.is_waitlist
                         ? 'border-[#FACC15]/30 bg-[#151E32]'
                         : 'border-[#293552] bg-[#151E32]/85'
                     }`}
                   >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <div className="flex w-full min-w-0 items-center gap-3 sm:w-auto sm:flex-1">
                       <span className="font-mono-num flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#090D16] text-xs font-bold text-[#00D2FF]">
                         {reg.slot_position}
                       </span>
 
                       {isEditing ? (
-                        <div className="flex flex-1 items-center gap-2">
+                        <div className="flex flex-1 flex-wrap items-center gap-2">
                           <input
                             type="text"
                             value={editingRegName}
                             onChange={(e) => setEditingRegName(e.target.value)}
-                            className="w-full max-w-xs rounded-md border border-[#00D2FF] bg-[#090D16] px-2.5 py-1 text-sm font-semibold text-[#F8FAFC] outline-none"
+                            className="w-full min-w-[140px] flex-1 rounded-md border border-[#00D2FF] bg-[#090D16] px-2.5 py-1 text-sm font-semibold text-[#F8FAFC] outline-none sm:max-w-xs"
                           />
                           <button
                             type="button"
@@ -500,8 +500,8 @@ export function AdminPanel({
                           </button>
                         </div>
                       ) : (
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold text-[#F8FAFC]">
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words text-sm font-semibold leading-snug text-[#F8FAFC] sm:truncate sm:text-base">
                             {pname}
                             {reg.is_waitlist && (
                               <span className="ml-2 rounded bg-[#FACC15]/15 px-2 py-0.5 text-[10px] font-bold uppercase text-[#FACC15]">
@@ -513,7 +513,7 @@ export function AdminPanel({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex w-full items-center gap-2 sm:w-auto sm:shrink-0">
                       <label className="text-xs font-semibold text-[#94A3B8]">Pts:</label>
                       <input
                         type="number"
@@ -524,7 +524,7 @@ export function AdminPanel({
                           setScoreDrafts((prev) => ({ ...prev, [reg.id]: e.target.value }))
                         }
                         placeholder="0"
-                        className="font-mono-num w-32 rounded-lg border border-[#293552] bg-[#090D16] px-2.5 py-1.5 text-center text-base font-bold text-[#00D2FF] outline-none focus:border-[#00D2FF] sm:w-40 sm:text-sm"
+                        className="font-mono-num min-w-0 flex-1 rounded-lg border border-[#293552] bg-[#090D16] px-2.5 py-1.5 text-center text-base font-bold text-[#00D2FF] outline-none focus:border-[#00D2FF] sm:w-40 sm:flex-initial sm:text-sm"
                       />
                       <button
                         type="button"
